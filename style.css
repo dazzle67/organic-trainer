@@ -28,6 +28,11 @@ main{padding-block:28px 60px}.two{display:grid;gap:36px}@media(min-width:940px){
 .arrow{display:inline-grid;width:max-content;min-width:92px;justify-items:center}.arrow i{font:500 15px/1.5 Inter,Arial;padding-inline:8px}.arrow svg{width:100%;height:12px;fill:none;stroke:var(--ink);stroke-width:2}.arrow path{vector-effect:non-scaling-stroke}
 .given{font:600 clamp(22px,3.6vw,34px)/1.4 Inter,Arial,sans-serif;margin:0;overflow-wrap:anywhere}
 
+.prog{display:flex;align-items:center;gap:14px;margin-bottom:12px;font-size:15px;color:var(--mut);font-weight:500}.prog i{flex:1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.prog b{display:block;height:100%;width:0;background:var(--k)}
+#fields label.full{flex:1 1 100%}.ctitle{flex:1 1 100%;font-weight:500;margin:0}.choices.ar button{font:500 16px/1.4 Alexandria,Tahoma,sans-serif;min-height:50px}.choices.ar{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.keys{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;direction:ltr}.keys button{font:600 17px Inter,Arial;min-width:46px;padding:6px 10px}
+#hints{margin:16px 0 0;padding:14px 38px 14px 18px;background:var(--soft);border-radius:14px}#hints:empty{display:none}#hints .sheet{background:var(--bg);margin-top:8px}
+#sum .score{font-size:clamp(44px,8vw,72px);font-weight:700;line-height:1.2;color:var(--k);margin:0 0 6px}details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:500;min-height:32px}details .sheet{margin-block:12px}
 #again{display:inline-block;background:var(--nearb);color:var(--near);border-radius:7px;padding:2px 12px;font-size:15px;font-weight:500}
 #fields{margin-top:16px;display:flex;flex-wrap:wrap;gap:12px}#fields label{flex:1 1 280px}#fields label.num{flex:1 1 90px}label span{display:block;font-weight:500;margin-bottom:4px}label.num span{direction:ltr;text-align:right}
 input{width:100%;height:56px;padding:0 16px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 19px Inter,Arial,sans-serif;text-align:left}

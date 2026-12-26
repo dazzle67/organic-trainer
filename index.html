@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="أسئلة عشوائية في تسمية الهيدروكربونات والهالوجينات وإكمال المعادلات، مع تصحيح وشرح.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script>try{const t=localStorage.getItem('organic-theme');if(t)document.documentElement.dataset.mode=t}catch(e){}</script>
 </head>
 <body>
@@ -19,25 +19,36 @@
 
 <main id="train" class="in two">
   <section>
+    <div id="sum" hidden></div>
+    <div id="qwrap">
+    <div class="prog"><span id="prog"></span><i><b id="pbar"></b></i></div>
     <form id="qf">
       <p id="again" hidden>سؤال أخطأت فيه من قبل</p>
       <h2 id="title"></h2>
       <div id="fig" class="sheet big"></div>
       <div id="fields"></div>
-      <div class="row" id="acts"><button class="main" id="check">تحقّق</button><button type="button" id="reveal">أظهر الحل</button><button type="button" id="next">تخطَّ</button></div>
+      <div class="row" id="acts"><button class="main" id="check">تحقّق</button><button type="button" id="hint">تلميح</button><button type="button" id="reveal">أظهر الحل</button><button type="button" id="next">تخطَّ</button></div>
     </form>
+    <ol id="hints" role="status"></ol>
     <div id="fb" role="status"></div>
+    </div>
   </section>
   <aside>
     <div id="opts">
       <h3>نوع السؤال</h3>
-      <div class="chips"><button data-set="type:mix">خليط</button><button data-set="type:name">التسمية النظامية</button><button data-set="type:common">الشائع والنظامي</button><button data-set="type:build">ارسم من الاسم</button><button data-set="type:eq">أكمل المعادلة</button><button data-set="type:mine">أسئلتي<span id="minec"></span></button></div>
+      <div class="chips"><button data-set="type:mix">خليط</button><button data-set="type:name">التسمية النظامية</button><button data-set="type:common">الشائع والنظامي</button><button data-set="type:step">خطوة بخطوة</button><button data-set="type:err">اكتشف الخطأ</button><button data-set="type:build">ارسم من الاسم</button><button data-set="type:eq">أكمل المعادلة</button><button data-set="type:mine">أسئلتي<span id="minec"></span></button></div>
       <h3>الهالوجينات</h3>
       <div class="chips"><button data-set="hal:mix">النصف بها والنصف بدونها</button><button data-set="hal:only">بها فقط</button><button data-set="hal:none">بدونها</button></div>
       <h3>المركبات</h3>
       <div class="chips"><button data-set="fams:ane">ألكانات</button><button data-set="fams:ene">ألكينات</button><button data-set="fams:yne">ألكاينات</button></div>
       <h3>المستوى</h3>
       <div class="chips"><button data-set="level:0">سهل</button><button data-set="level:1">متوسط</button><button data-set="level:2">صعب</button></div>
+    </div>
+    <div id="opts2">
+      <h3>عدد أسئلة الجلسة</h3>
+      <div class="chips"><button data-set="len:5">5</button><button data-set="len:10">10</button><button data-set="len:20">20</button><button data-set="len:0">بلا حد</button></div>
+      <h3>الكتابة</h3>
+      <div class="chips"><button data-set="strict:1">دقّق الشرطات والفواصل</button></div>
     </div>
     <h3>نتيجتك: <span id="score"></span></h3>
     <ul id="bars"></ul>
@@ -80,6 +91,6 @@
   <div class="scroll"><table dir="ltr"><thead><tr><th>Common</th><th>IUPAC</th><th>Formula</th></tr></thead><tbody id="ctab"></tbody></table></div>
   <p class="mut">الموقع يغطي المركبات مفتوحة السلسلة، ولا يسأل عن cis وtrans.</p>
 </main>
-<script src="chem.js"></script><script src="draw.js"></script><script src="app.js"></script>
+<script src="chem.js?v=2"></script><script src="draw.js?v=2"></script><script src="app.js?v=2"></script>
 </body>
 </html>

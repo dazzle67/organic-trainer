@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id), KEY = 'organic-v1', rnd = n => Math.floor(Math.random() * n), any = a => a[rnd(a.length)], mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
-const TYPES = {name: 'التسمية النظامية', common: 'الاسم الشائع والنظامي', build: 'ارسم من الاسم', eq: 'أكمل المعادلة'}, FAMS = {ane: 'ألكانات', ene: 'ألكينات', yne: 'ألكاينات'};
-const S = {type: 'mix', fams: ['ane', 'ene', 'yne'], hal: 'mix', level: 1, stats: {}, mine: [], retry: [], n: 0};
+const TYPES = {name: 'التسمية النظامية', common: 'الاسم الشائع والنظامي', step: 'خطوة بخطوة', err: 'اكتشف الخطأ', build: 'ارسم من الاسم', eq: 'أكمل المعادلة'}, FAMS = {ane: 'ألكانات', ene: 'ألكينات', yne: 'ألكاينات'};
+const S = {type: 'mix', fams: ['ane', 'ene', 'yne'], hal: 'mix', level: 1, len: 10, strict: false, stats: {}, mine: [], retry: [], n: 0};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 // كيس عشوائي: كل خيار يظهر بالتساوي قبل أن يتكرر
@@ -20,7 +20,7 @@ function random(fam, hal, level) {
   }
 }
 const small = (un, X, vic) => { for (;;) { const N = 2 + rnd(4), m = blank(N); if (un) m.b[rnd(N - 1)] = un; if (N > 2 && !rnd(3)) { const i = 1 + rnd(N - 2); if (free(m, i) > 0) m.s[i].push('CH3'); } if (X) { const i = rnd(vic ? N - 1 : N); if (free(m, i) < 1 || vic && free(m, i + 1) < 1) continue; m.s[i].push(X); if (vic) m.s[i + 1].push(X); } return m; } };
-const RXF = {ane: {h: ['sub', 'wurtz'], n: ['comb', 'fix', 'h2']}, ene: {h: ['x2', 'hx', 'hx', 'anti', 'koh', 'zn'], n: ['h2', 'hyd', 'fix']}, yne: {h: ['2hx', '2x2', 'nh2'], n: ['2h2', 'lind', 'fix']}};
+const RXF = {ane: {h: ['sub', 'wurtz'], n: ['comb', 'fix', 'h2']}, ene: {h: ['x2', 'hx', 'hx', 'anti', 'koh', 'zn'], n: ['h2', 'hyd', 'fix']}, yne: {h: ['1hx', '1hx', '2hx', '1x2', '2x2', 'nh2'], n: ['2h2', 'lind', 'fix']}};
 const FIX = [
   {f: 'yne', l: 'CH≡CH + H2O', cat: 'HgSO4 / H2SO4', a: ['CH3CHO', 'acetaldehyde', 'ethanal'], why: 'يُضاف الماء للرابطة الثلاثية فيتكوّن كحول فينيلي غير ثابت، ويتحول إلى أسيتالدهيد.'},
   {f: 'yne', l: 'CH3-C≡CH + H2O', cat: 'HgSO4 / H2SO4', a: ['CH3COCH3', 'acetone', 'propanone', 'propan-2-one', '2-propanone'], why: 'حسب ماركوفنيكوف يذهب OH للكربون الأوسط، ثم يتحول الناتج إلى كيتون.'},
@@ -40,52 +40,120 @@ function reaction(id) {
 function fresh() {
   if (S.type === 'mine') return S.mine.length ? {k: 'name', m: S.mine[draws('mine', S.mine.map((_, i) => i))]} : null;
   const i = S.retry.findIndex(r => r.due <= S.n && (S.type === 'mix' || S.type === r.q.k || S.type === 'eq' && /^(comb|fix)$/.test(r.q.k))); if (i >= 0) return {...S.retry.splice(i, 1)[0].q, again: true};
-  const type = S.type === 'mix' ? draws('type', ['name', 'name', 'common', 'build', 'eq', 'eq']) : S.type, fam = draws('fam' + type, S.fams), hal = S.hal === 'mix' ? draws('hal' + type + fam, [true, false]) : S.hal === 'only';
+  const type = S.type === 'mix' ? draws('type', ['name', 'name', 'common', 'build', 'eq', 'eq', 'err', 'err', 'step']) : S.type, fam = draws('fam' + type, S.fams), hal = S.hal === 'mix' ? draws('hal' + type + fam, [true, false]) : S.hal === 'only';
   if (type === 'eq') { const id = draws('rx', RXF[fam][hal ? 'h' : 'n']); if (id === 'comb') return {k: 'comb', i: rnd(FUEL.length)}; if (id === 'fix') return {k: 'fix', i: any(FIX.flatMap((x, i) => x.f === fam ? [i] : []))}; return reaction(id); }
   if (type === 'common') { const fit = COMMONS.flatMap((c, i) => { const d = analyse(c.g), f = d.un.length ? d.un[0].o === 2 ? 'ene' : 'yne' : 'ane', h = halides(c.g).length > 0; return f === fam && h === hal ? [i] : []; }); return {k: 'common', i: draws('common', fit.length ? fit : COMMONS.flatMap((c, i) => (halides(c.g).length > 0) === hal ? [i] : []))}; }
-  return {k: type, m: random(fam, hal, S.level)};
+  if (type === 'err') return errSpec(fam, hal);
+  return {k: type, m: random(fam, hal, S.level), ...(type === 'name' && draws('txt', [1, 0, 0]) ? {txt: true} : {})};
 }
 
 /* ---------- من المواصفات إلى سؤال ---------- */
 const nameLine = g => '<p class="ans">' + ltr(nameOf(g)) + '</p>' + (nameOf(g, true) !== nameOf(g) ? '<p class="mut">بالطريقة القديمة: ' + ltr(nameOf(g, true)) + '</p>' : '') + (byCanon.get(canon(g)) ? '<p class="mut">الاسم الشائع: ' + ltr(byCanon.get(canon(g)).names[0]) + '</p>' : '');
 const steps = g => '<ol>' + explain(g).map(t => '<li>' + t + '</li>').join('') + '</ol>', arrow = (r, c) => '<span class="arrow"><i>' + (c ? sub(c) : '&nbsp;') + '</i><svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-label="يعطي"><path d="M0 6h98M91 1l7 5-7 5"/></svg></span>', plus = '<b class="op">+</b>', ask = '<b class="ask">؟</b>', chem = t => '<span class="ct">' + sub(t.replace(/(^|\+ )(\d)(?=[A-Z])/g, '$1$2 ')) + '</span>';
 const tagsOf = (type, g) => { const d = analyse(g); return [type, d.un.length ? d.un[0].o === 2 ? 'ene' : 'yne' : 'ane', halides(g).length ? 'hal' : 'nohal']; };
-function make(q) {
-  if (q.k === 'name') { const g = toGraph(q.m); return {tags: tagsOf('name', g), title: 'ما الاسم النظامي لهذا المركب؟', fig: draw(q.m), fields: [{label: 'الاسم النظامي', ph: '2-bromo-3-methylbutane', grade: t => gradeName(t, g)}], sol: () => nameLine(g) + '<div class="sheet">' + solved(g) + '</div>' + steps(g)}; }
-  if (q.k === 'common') { const c = COMMONS[q.i], m = toModel(c.g); return {tags: tagsOf('common', c.g), title: 'أعطِ الاسم الشائع والاسم النظامي', fig: draw(m), fields: [{label: 'الاسم الشائع', ph: 'isopropyl bromide', grade: t => gradeCommon(t, c)}, {label: 'الاسم النظامي', ph: '2-bromopropane', grade: t => gradeName(t, c.g)}], sol: () => '<p class="ans">' + ltr(c.names[0]) + '</p>' + (c.names[1] ? '<p class="mut">أو ' + ltr(c.names[1]) + '</p>' : '') + '<p class="ans">' + ltr(nameOf(c.g)) + '</p>' + steps(c.g)}; }
+function basic(q) {
+  if (q.k === 'name') { const g = toGraph(q.m); return {tags: tagsOf('name', g), title: q.txt ? 'سمِّ المركب من صيغته، وارسمه على ورقة أولًا' : 'ما الاسم النظامي لهذا المركب؟', fig: q.txt ? '<span class="ct">' + sub(linear(g, q.m.b.concat(1).map((_, i) => i)).replace(/-/g, '')) + '</span>' : draw(q.m), fields: [{label: 'الاسم النظامي', grade: t => G(t, g)}], sol: () => nameLine(g) + '<div class="sheet">' + solved(g) + '</div>' + steps(g)}; }
+  if (q.k === 'common') { const c = COMMONS[q.i], m = toModel(c.g); return {tags: tagsOf('common', c.g), title: 'أعطِ الاسم الشائع والاسم النظامي', fig: draw(m), fields: [{label: 'الاسم الشائع', grade: t => gradeCommon(t, c)}, {label: 'الاسم النظامي', grade: t => G(t, c.g)}], sol: () => '<p class="ans">' + ltr(c.names[0]) + '</p>' + (c.names[1] ? '<p class="mut">أو ' + ltr(c.names[1]) + '</p>' : '') + '<p class="ans">' + ltr(nameOf(c.g)) + '</p>' + steps(c.g)}; }
   if (q.k === 'build') { const g = toGraph(q.m), n = nameOf(g); return {tags: tagsOf('build', g), title: 'ارسم هذا المركب', fig: '<p class="given">' + ltr(n) + '</p>', board: true, grade: m => { const u = toGraph(m); if (same(u, g)) return {kind: 'ok'}; return {kind: 'wrong', msg: gradeName(nameOf(u), g).msg?.replace(/اسمك/g, 'رسمك') || 'راجع المواضع.', note: 'المركب الذي رسمته اسمه ' + ltr(nameOf(u)) + '.'}; }, sol: () => '<div class="sheet">' + solved(g) + '</div>'}; }
-  if (q.k === 'comb') { const [f, C, H] = FUEL[q.i]; let a = 1, o = C + H / 4, c = C, h = H / 2; if (o % 1) { a = 2; o *= 2; c *= 2; h *= 2; } const F = (l, v) => ({label: l, ph: '0', num: true, grade: t => { const n = +tidy(t); return !t.trim() || isNaN(n) ? {kind: 'unread', msg: 'اكتب رقمًا في كل خانة.'} : n === v ? {kind: 'ok'} : {kind: 'wrong', msg: 'عدد ' + ltr(sub(l)) + ' غير صحيح. وازن C أولًا، ثم H، ثم O.'}; }});
+  if (q.k === 'comb') { const [f, C, H] = FUEL[q.i]; let a = 1, o = C + H / 4, c = C, h = H / 2; if (o % 1) { a = 2; o *= 2; c *= 2; h *= 2; } const F = (l, v) => ({label: l, num: true, grade: t => { const n = +tidy(t); return !t.trim() || isNaN(n) ? {kind: 'unread', msg: 'اكتب رقمًا في كل خانة.'} : n === v ? {kind: 'ok'} : {kind: 'wrong', msg: 'عدد ' + ltr(sub(l)) + ' غير صحيح. وازن C أولًا، ثم H، ثم O.'}; }});
     return {tags: ['eq', C > 1 && H === 2 * C ? 'ene' : H < 2 * C ? 'yne' : 'ane', 'nohal'], title: 'وازن معادلة الاحتراق الكامل', fig: '<div class="eq">' + chem((a > 1 ? a : '') + f) + plus + ask + chem('O2') + arrow('', 'heat') + ask + chem('CO2') + plus + ask + chem('H2O') + '</div>', fields: [F('O2', o), F('CO2', c), F('H2O', h)], sol: () => '<div class="eq">' + chem((a > 1 ? a : '') + f) + plus + chem(o + 'O2') + arrow('', 'heat') + chem(c + 'CO2') + plus + chem(h + 'H2O') + '</div><p>كل هيدروكربون يحترق احتراقًا كاملًا يعطي CO<sub>2</sub> وماء. وازن C أولًا، ثم H، ثم O.</p>'}; }
-  if (q.k === 'fix') { const x = FIX[q.i], nrm = t => tidy(t).toLowerCase().replace(/[\s\-#=]/g, ''); return {tags: ['eq', x.f, 'nohal'], title: 'أكمل المعادلة: ما الناتج العضوي؟', fig: '<div class="eq">' + chem(x.l) + arrow('', x.cat) + ask + (x.by ? plus + chem(x.by) : '') + '</div>', fields: [{label: 'الناتج', ph: 'CH3-CH3', grade: t => !t.trim() ? {kind: 'unread', msg: 'اكتب الناتج أولًا.'} : x.a.some(a => nrm(a) === nrm(t)) ? {kind: 'ok'} : {kind: 'wrong', msg: 'ليس هذا الناتج. انظر إلى العامل المساعد فوق السهم.'}}], sol: () => '<div class="eq">' + chem(x.l) + arrow('', x.cat) + chem(x.a[0]) + (x.by ? plus + chem(x.by) : '') + '</div><p>' + x.why + '</p>'}; }
+  if (q.k === 'fix') { const x = FIX[q.i], nrm = t => tidy(t).toLowerCase().replace(/[\s\-#=]/g, ''); return {tags: ['eq', x.f, 'nohal'], title: 'أكمل المعادلة: ما الناتج العضوي؟', fig: '<div class="eq">' + chem(x.l) + arrow('', x.cat) + ask + (x.by ? plus + chem(x.by) : '') + '</div>', fields: [{label: 'الناتج: صيغته أو اسمه', keys: true, grade: t => !t.trim() ? {kind: 'unread', msg: 'اكتب الناتج أولًا.'} : x.a.some(a => nrm(a) === nrm(t)) ? {kind: 'ok'} : {kind: 'wrong', msg: 'ليس هذا الناتج. انظر إلى العامل المساعد فوق السهم.'}}], sol: () => '<div class="eq">' + chem(x.l) + arrow('', x.cat) + chem(x.a[0]) + (x.by ? plus + chem(x.by) : '') + '</div><p>' + x.why + '</p>'}; }
   const r = RX.find(x => x.id === q.id), g = toGraph(q.m), p = r.run(g, q.X), by = r.by ? plus + chem(r.by(q.X)) : '', L = (r.two ? '<b class="op">2</b>' : '') + draw(q.m, {scale: .82}), P = draw(toModel(p), {scale: .82}), RE = chem(r.r(q.X)), cat = r.cat?.() || '', full = '<div class="eq">' + L + plus + RE + arrow('', cat) + P + by + '</div>';
   const base = {tags: ['eq', Object.keys(RXF).find(f => [...RXF[f].h, ...RXF[f].n].includes(q.id)), halides(p).length || halides(g).length ? 'hal' : 'nohal'], sol: () => full + '<p>الناتج: ' + ltr(nameOf(p)) + '</p><p>' + r.why + '</p>'};
   const wrap = f => t => { let u; try { if (!t.trim()) fail('اكتب الجواب أولًا.'); u = readAny(t); } catch (e) { if (e instanceof ChemError) return {kind: 'unread', msg: e.message}; throw e; } return f(u); };
   if (q.form === 'c') { const lab = x => x.r(q.X || 'Br') + (x.cat ? ' / ' + x.cat() : ''), ok = lab(r), others = mix(RX.filter(x => x.id !== q.id && !same(x.run(g, q.X && x.X?.includes(q.X) ? q.X : 'Br'), p)).map(lab).filter((v, i, a) => v !== ok && a.indexOf(v) === i)).slice(0, 3);
     return {...base, title: 'ما المادة والظروف التي تعطي هذا الناتج؟', fig: '<div class="eq">' + L + plus + ask + arrow('', '') + P + '</div>', choices: mix([ok, ...others]), grade: t => t === ok ? {kind: 'ok'} : {kind: 'wrong', msg: 'هذه المادة لا تعطي هذا الناتج. قارن المتفاعل بالناتج: ماذا زاد وماذا نقص؟'}}; }
-  if (q.form === 'r') return {...base, title: 'أكمل المعادلة: ما المتفاعل العضوي؟', fig: '<div class="eq">' + (r.two ? '<b class="op">2</b>' : '') + ask + plus + RE + arrow('', cat) + P + by + '</div>', fields: [{label: 'المتفاعل: صيغته أو اسمه', ph: 'CH3-CH=CH2', live: true, grade: wrap(u => { const y = r.run(u, q.X); if (y && same(y, p) && (!r.by || r.in === 'alk' || u.el.includes(q.X))) return {kind: 'ok'}; return y ? {kind: 'wrong', msg: 'هذا المتفاعل يعطي ناتجًا آخر، وهو:', other: y} : {kind: 'wrong', msg: 'هذا المركب لا يتفاعل بهذه الطريقة. ما نوع المركب الذي يتفاعل مع ' + ltr(sub(r.r(q.X))) + '؟'}; })}]};
-  return {...base, title: 'أكمل المعادلة: ما الناتج العضوي' + (/^(hx|hyd|2hx|koh|sub)$/.test(q.id) ? ' الرئيسي' : '') + '؟', fig: '<div class="eq">' + L + plus + RE + arrow('', cat) + ask + by + '</div>', fields: [{label: 'الناتج: صيغته أو اسمه', ph: 'CH3-CHBr-CH3', live: true, grade: wrap(u => { if (same(u, p)) return {kind: 'ok'}; if (same(u, g)) return {kind: 'wrong', msg: 'هذا هو المتفاعل نفسه، ولم يتغير شيء.'};
+  if (q.form === 'r') return {...base, title: 'أكمل المعادلة: ما المتفاعل العضوي؟', fig: '<div class="eq">' + (r.two ? '<b class="op">2</b>' : '') + ask + plus + RE + arrow('', cat) + P + by + '</div>', fields: [{label: 'المتفاعل: صيغته أو اسمه', keys: true, grade: wrap(u => { const y = r.run(u, q.X); if (y && same(y, p) && (!r.by || r.in === 'alk' || u.el.includes(q.X))) return {kind: 'ok'}; return y ? {kind: 'wrong', msg: 'هذا المتفاعل يعطي ناتجًا آخر، وهو:', other: y} : {kind: 'wrong', msg: 'هذا المركب لا يتفاعل بهذه الطريقة. ما نوع المركب الذي يتفاعل مع ' + ltr(sub(r.r(q.X))) + '؟'}; })}]};
+  return {...base, title: 'أكمل المعادلة: ما الناتج العضوي' + (/^(hx|hyd|1hx|2hx|koh|sub)$/.test(q.id) ? ' الرئيسي' : '') + '؟', fig: '<div class="eq">' + L + plus + RE + arrow('', cat) + ask + by + '</div>', fields: [{label: 'الناتج: صيغته أو اسمه', keys: true, grade: wrap(u => { if (same(u, p)) return {kind: 'ok'}; if (same(u, g)) return {kind: 'wrong', msg: 'هذا هو المتفاعل نفسه، ولم يتغير شيء.'};
+    const twin = {'1hx': '2hx', '2hx': '1hx', '1x2': '2x2', '2x2': '1x2', '2h2': 'lind', lind: '2h2'}[q.id]; if (twin && same(RX.find(x => x.id === twin).run(g, q.X), u)) return {kind: 'wrong', msg: q.id === 'lind' ? 'هذا ناتج الهدرجة الكاملة. عامل ليندلار يتوقف قبلها.' : q.id[0] === '2' ? 'هذا ناتج جزيء واحد فقط، والمعادلة فيها جزيئان.' : 'هذا ناتج جزيئين، والمعادلة فيها جزيء واحد فقط.'};
     if (/^(hx|hyd|anti)$/.test(q.id)) { const X = q.id === 'hyd' ? 'OH' : q.X, i = multi(g, 2), alt = [0, 1].map(k => { const n = withBond(g, i, 1); add(n, X, g.b[i][k]); return n; }); if (alt.some(a => same(a, u))) return {kind: 'wrong', msg: 'الإضافة صحيحة، لكن ' + X + ' على الكربون الخطأ. ' + (q.id === 'anti' ? 'انتبه: يوجد بيروكسيد فوق السهم.' : 'طبّق قاعدة ماركوفنيكوف.')}; }
     if (q.id === 'koh') { const e = multi(u, 2); if (e >= 0 && canon(withBond(u, e, 1)) === canon(withBond(p, multi(p, 2), 1))) return {kind: 'wrong', msg: 'نوع الناتج صحيح، لكن الرابطة المزدوجة في مكان آخر حسب قاعدة زايتسف.'}; }
     return {kind: 'wrong', msg: 'ليس هذا الناتج. انظر أولًا: هل الرابطة تنكسر ويُضاف إليها، أم يُنزع شيء؟ وهذا ما كتبته:', other: u}; })}]};
 }
 
-/* ---------- جلسة التدريب ---------- */
-let spec = null, Q = null, done = false, missed = false, board = null, choice = null;
-function next(q) {
-  spec = q || fresh(); done = missed = false; board = choice = null; $('fb').innerHTML = ''; $('fb').className = '';
-  if (!spec) { Q = null; $('title').textContent = 'لا توجد أسئلة من صنعك بعد'; $('fig').innerHTML = '<p>افتح «اصنع مركبًا»، وابنِ مركبًا، ثم اضغط «احفظه كسؤال».</p>'; $('fields').innerHTML = ''; $('acts').hidden = true; return; }
-  Q = make(spec); $('acts').hidden = false; $('again').hidden = !spec.again; $('title').textContent = Q.title; $('fig').innerHTML = Q.fig; $('fig').hidden = false;
-  $('fields').innerHTML = Q.board ? '<div id="qb" class="board"></div>' : Q.choices ? '<div class="choices" role="radiogroup">' + Q.choices.map((c, i) => '<button type="button" role="radio" aria-checked="false" data-ch="' + i + '"><bdi dir="ltr">' + sub(c) + '</bdi></button>').join('') + '</div>' : Q.fields.map((f, i) => '<label class="' + (f.num ? 'num' : '') + '"><span>' + sub(f.label) + '</span><input id="a' + i + '" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="' + f.ph + '"' + (f.num ? ' inputmode="numeric"' : '') + '></label>' + (f.live ? '<div class="live" id="live"></div>' : '')).join('');
-  if (Q.board) board = Board($('qb'), blank(4), () => {});
-  $('check').hidden = $('reveal').hidden = false; $('next').textContent = 'تخطَّ'; $('next').className = ''; if (matchMedia('(pointer:fine)').matches) $('a0')?.focus({preventScroll: true});
+/* ---------- أنواع إضافية: خطوة بخطوة، واكتشف الخطأ ---------- */
+const ERR = {num: 'اتجاه الترقيم', chain: 'ليست أطول سلسلة', abc: 'الترتيب الأبجدي', di: 'نقص di أو tri', none: 'لا يوجد خطأ، الاسم صحيح'};
+function wrongName(g, kind) {
+  const d = analyse(g), good = nameOf(g); let n = null;
+  if (kind === 'none') return good;
+  if (kind === 'num') { const r = describe(g, [...d.chain].reverse()); if (ast(r) !== ast(d)) n = nameOf(g, false, r); }
+  if (kind === 'abc' && d.order.length > 1) n = nameOf(g, false, {...d, order: [...d.order].reverse()});
+  if (kind === 'di' && d.order.some(x => x.l.length > 1)) n = nameOf(g, false, {...d, order: d.order.map(x => ({...x, t: ''}))});
+  if (kind === 'chain') { const alt = g.el.flatMap((e, i) => e === 'C' && cdeg(g, i) < 2 ? paths(g, i) : []).map(c => describe(g, c)).filter(x => x.N < d.N && x.un.length === d.un.length).sort((x, y) => less(x.key, y.key))[0]; if (alt) n = nameOf(g, false, alt); }
+  return n && n !== good && !n.includes('(') ? n : null;
 }
-function count(ok) { if (missed || done && !ok) return; for (const t of Q.tags) { const s = S.stats[t] ||= [0, 0]; s[1]++; if (ok) s[0]++; } S.n++; if (!ok) { missed = true; if (S.type !== 'mine') { const {again, ...q} = spec; S.retry.push({q, due: S.n + 3}); S.retry = S.retry.slice(-30); } } save(); stats(); }
-function finish(ok) { done = true; $('check').hidden = $('reveal').hidden = true; $('next').textContent = 'السؤال التالي'; $('next').className = 'main'; $('fb').insertAdjacentHTML('beforeend', '<div class="sol"><h3>الحل</h3>' + Q.sol() + '</div>'); for (const i of $('fields').querySelectorAll('input,.choices button')) i.disabled = true; $('next').focus({preventScroll: true}); }
+function errSpec(fam, hal) { for (;;) { const kind = draws('err', ['num', 'num', 'abc', 'chain', 'di', 'none']); for (let i = 0; i < 80; i++) { const m = random(fam, hal, S.level); if (wrongName(toGraph(m), kind)) return {k: 'err', m, kind}; } } }
+// الوضع الصارم يفحص الشرطات والفواصل والمسافات أيضًا
+const neat = t => { const s = tidy(t).trim().toLowerCase().replace(/(sec|tert)-(?=butyl)/g, '$1'); return !/\s|\.|--|\d[a-z(]|[a-z)]\d|\d-\d|[a-z]-[a-z]|,(?!\d)/.test(s); };
+const G = (t, g) => { const r = gradeName(t, g); return r.kind === 'ok' && S.strict && !neat(t) ? {kind: 'near', msg: 'الاسم صحيح، لكن راجع الكتابة: فاصلة بين رقمين، وشرطة بين رقم وحرف، وبلا مسافات.'} : r; };
+const numField = (label, want, low, high) => ({label, num: true, grade: t => { const n = parseInt(tidy(t), 10); return isNaN(n) ? {kind: 'unread', msg: 'اكتب رقمًا.'} : n === want ? {kind: 'ok'} : {kind: 'wrong', msg: n < want ? low : high}; }});
+function extra(q) {
+  const g = toGraph(q.m), d = analyse(g);
+  if (q.k === 'err') { const bad = wrongName(g, q.kind), ok = ERR[q.kind]; return {tags: tagsOf('err', g), title: 'هل هذا الاسم صحيح؟ إن كان فيه خطأ فصححه', fig: '<p class="given">' + ltr(bad) + '</p>', choices: Object.values(ERR), ctitle: 'ما الخطأ؟', grade: c => c === ok ? {kind: 'ok'} : {kind: 'wrong', msg: c === ERR.none ? 'في الاسم خطأ. ارسم المركب ثم سمّه بنفسك وقارن.' : 'ليس هذا نوع الخطأ. ارسم المركب ثم سمّه بنفسك وقارن.'}, skip: c => c === ERR.none, fields: [{label: 'الاسم الصحيح', grade: t => G(t, g)}],
+    sol: () => '<p>' + (q.kind === 'none' ? 'الاسم المعطى صحيح.' : 'الخطأ: ' + ok + '.') + '</p>' + nameLine(g) + '<div class="sheet">' + solved(g) + '</div>' + steps(g)}; }
+  const un = d.un.map(u => u.loc).join(), subs = d.subs.map(s => s.loc).sort((a, b) => a - b).join(), nums = t => (tidy(t).match(/\d+/g) || []).map(Number).sort((a, b) => a - b).join(), kind = d.un.length ? d.un[0].o === 2 ? 'المزدوجة' : 'الثلاثية' : '', F = [];
+  F.push(numField('1. كم كربونًا في السلسلة الرئيسية؟', d.N, 'عدّ مرة أخرى: توجد سلسلة أطول، وقد تمر داخل التفرع.', kind ? 'السلسلة يجب أن تحتوي الرابطة ' + kind + '. عدّ مرة أخرى.' : 'عددت أكثر من اللازم. لا تعد التفرعات خارج السلسلة.'));
+  const ask2 = (label, want, msg) => F.push({label: F.length + 1 + '. ' + label, grade: t => !nums(t) ? {kind: 'unread', msg: 'اكتب رقمًا، أو أرقامًا بينها فاصلة مثل ' + ltr('2,3') + '.'} : nums(t) === want ? {kind: 'ok'} : {kind: 'wrong', msg}});
+  if (un) ask2('ما رقم الرابطة ' + kind + (d.un.length > 1 ? ' (أكثر من رقم)' : '') + '؟', un, 'ابدأ العد من الطرف الأقرب للرابطة، واكتب رقم أول كربون فيها.');
+  if (subs) ask2('ما أرقام مواضع كل التفرعات؟', subs, un ? 'التزم بالاتجاه الذي حددته الرابطة، واكتب رقمًا لكل تفرع حتى لو تكرر.' : 'جرّب العد من الطرفين وخذ الأرقام الأصغر، واكتب رقمًا لكل تفرع حتى لو تكرر.');
+  if (d.order.length > 1) F.push({label: F.length + 1 + '. أي تفرع يُكتب أولًا في الاسم؟', grade: t => { const a = tidy(t).toLowerCase().replace(/[^a-z]/g, '').replace(/^(di|tri|tetra)/, ''), w = d.order[0].n.replace(/[^a-z]/g, ''); return !a ? {kind: 'unread', msg: 'اكتب اسم التفرع، مثل ' + ltr('ethyl') + '.'} : a === w ? {kind: 'ok'} : {kind: 'wrong', msg: d.order.some(x => x.n.replace(/[^a-z]/g, '') === a) ? 'قارن الحرف الأول أبجديًا، ولا تحسب di وtri.' : 'هذا التفرع ليس في المركب، أو تهجئته غير صحيحة.'}; }});
+  F.push({label: F.length + 1 + '. اكتب الاسم كاملًا', grade: t => G(t, g)});
+  return {tags: tagsOf('step', g), title: 'سمِّ المركب خطوة بخطوة', fig: draw(q.m), seq: true, fields: F, sol: () => nameLine(g) + '<div class="sheet">' + solved(g) + '</div>' + steps(g)};
+}
+const KIND = {h2: 'إضافة هيدروجين', '2h2': 'إضافة هيدروجين كاملة', lind: 'إضافة هيدروجين جزئية', x2: 'إضافة هالوجين', hx: 'إضافة HX', anti: 'إضافة HBr بوجود بيروكسيد', hyd: 'إضافة ماء', '1hx': 'إضافة جزيء HX واحد', '2hx': 'إضافة جزيئين من HX', '1x2': 'إضافة جزيء هالوجين واحد', '2x2': 'إضافة جزيئين من الهالوجين', koh: 'حذف HX', zn: 'حذف ذرتي هالوجين', nh2: 'حذف جزيئين من HX', wurtz: 'ربط مجموعتي ألكيل', sub: 'استبدال'};
+function hintsFor(q) {
+  if (q.k === 'comb') { const [, C, H] = FUEL[q.i]; return ['كل ذرة كربون في الوقود تعطي جزيء CO<sub>2</sub>، وكل ذرتي هيدروجين تعطيان جزيء ماء.', 'في جزيء الوقود الواحد ' + C + ' كربون و' + H + ' هيدروجين. اضربهما في العدد الذي أمام الوقود.', 'عدد O<sub>2</sub> = نصف مجموع ذرات الأكسجين في النواتج.']; }
+  if (q.k === 'fix') return [FIX[q.i].cat ? 'انظر إلى ما فوق السهم: ' + ltr(sub(FIX[q.i].cat)) + '. هل يضيف ماء أم ينزع شيئًا؟' : 'أي ذرة هيدروجين ستنتقل؟ وأين الناتج الثانوي في المعادلة؟', FIX[q.i].why];
+  if (q.k === 'eq') { const r = RX.find(x => x.id === q.id), g = toGraph(q.m), p = r.run(g, q.X); return [q.form === 'p' ? 'نوع التفاعل: ' + KIND[q.id] + '.' : 'المتفاعل صيغته الجزيئية ' + ltr(sub(molecular(g))) + '، والناتج ' + ltr(sub(molecular(p))) + '. ماذا تغيّر؟', r.why]; }
+  const g = q.k === 'common' ? COMMONS[q.i].g : toGraph(q.m), ex = explain(g);
+  if (q.k === 'err') return ['هذا هو المركب الذي يقصده الاسم:<div class="sheet">' + draw(q.m) + '</div>', ...ex];
+  if (q.k === 'build') { const d = analyse(g); return ['السلسلة الرئيسية ' + ltr(STEM[d.N]) + ' تعني ' + d.N + ' كربونات. ابدأ بضبط العدد.', ...(d.un.length ? ['النهاية ' + ltr(d.un[0].o === 2 ? '-ene' : '-yne') + ' تعني رابطة ' + (d.un[0].o === 2 ? 'مزدوجة' : 'ثلاثية') + ' تبدأ من الكربون ' + d.un.map(u => u.loc).join(' و') + '.'] : []), ex[ex.length - 1]]; }
+  if (q.k === 'common') { const n = COMMONS[q.i].names[0]; return [/ide$/.test(n) ? 'الاسم الشائع هنا: اسم المجموعة، ثم مسافة، ثم اسم الهالوجين منتهيًا بـ ' + ltr('-ide') + '.' : 'هذا اسم قديم يُحفظ، وعدد حروفه ' + n.replace(/[^a-z]/g, '').length + '.', 'الاسم الشائع يبدأ بـ ' + ltr(n.slice(0, 3)) + '…', ...ex]; }
+  return ex;
+}
+const make = q => { const o = /^(err|step)$/.test(q.k) ? extra(q) : basic(q); o.hints = hintsFor(q); return o; };
+
+/* ---------- جلسة التدريب ---------- */
+let spec = null, Q = null, done = false, missed = false, board = null, choice = null, hinted = 0, at = 0, ses = null;
+const KEYS = ['CH3', 'CH2', 'CH', 'C', '-', '=', '≡', '(', ')', 'Br', 'Cl', 'I', 'F', 'OH', '⌫'];
+function start(queue) { ses = {n: 0, log: [], queue: queue || null, len: queue ? queue.length : S.len}; $('sum').hidden = true; $('qwrap').hidden = false; next(); }
+function next() {
+  if (ses.len && ses.n >= ses.len) return summary();
+  spec = ses.queue ? ses.queue[ses.n] : fresh(); done = missed = false; board = choice = null; hinted = at = 0; $('fb').innerHTML = $('hints').innerHTML = ''; $('fb').className = '';
+  $('prog').textContent = ses.len ? 'السؤال ' + (ses.n + 1) + ' من ' + ses.len : 'السؤال ' + (ses.n + 1); $('pbar').style.width = ses.len ? ses.n / ses.len * 100 + '%' : '0';
+  if (!spec) { Q = null; $('title').textContent = 'لا توجد أسئلة من صنعك بعد'; $('fig').innerHTML = '<p>افتح «اصنع مركبًا»، وابنِ مركبًا، ثم اضغط «احفظه كسؤال».</p>'; $('fields').innerHTML = ''; $('acts').hidden = true; return; }
+  Q = make(spec); $('acts').hidden = false; $('again').hidden = !spec.again; $('title').textContent = Q.title; $('fig').innerHTML = Q.fig;
+  const ch = Q.choices ? (Q.ctitle ? '<p class="ctitle">' + Q.ctitle + '</p>' : '') + '<div class="choices' + (Q.ctitle ? ' ar' : '') + '" role="radiogroup">' + Q.choices.map((c, i) => '<button type="button" role="radio" aria-checked="false" data-ch="' + i + '">' + (Q.ctitle ? c : '<bdi dir="ltr">' + sub(c) + '</bdi>') + '</button>').join('') + '</div>' : '';
+  $('fields').innerHTML = Q.board ? '<div id="qb" class="board"></div>' : ch + (Q.fields || []).map((f, i) => '<label class="' + (f.num && !Q.seq ? 'num' : Q.seq ? 'full' : '') + '"' + (Q.seq && i ? ' hidden' : '') + '><span>' + sub(f.label) + '</span><input id="a' + i + '" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr"' + (f.num ? ' inputmode="numeric"' : '') + '></label>' + (f.keys ? '<div class="keys" role="group" aria-label="رموز جاهزة">' + KEYS.map(k => '<button type="button" data-key="' + k + '"' + (k === '⌫' ? ' aria-label="امسح"' : '') + '>' + sub(k) + '</button>').join('') + '</div><div class="live" id="live"></div>' : '')).join('');
+  if (Q.board) board = Board($('qb'), blank(4), () => {});
+  $('check').hidden = $('reveal').hidden = $('hint').hidden = false; $('hint').textContent = 'تلميح'; $('next').textContent = 'تخطَّ'; $('next').className = ''; if (matchMedia('(pointer:fine)').matches) $('a0')?.focus({preventScroll: true});
+}
+function count(ok) {
+  if (missed) return; S.n++; if (!ok || !hinted) for (const t of Q.tags) { const s = S.stats[t] ||= [0, 0]; s[1]++; if (ok) s[0]++; }
+  if (!ok) { missed = true; if (S.type !== 'mine') { const {again, ...q} = spec; S.retry.push({q, due: S.n + 3}); S.retry = S.retry.slice(-30); } } save(); stats();
+}
+function finish() {
+  done = true; ses.n++; ses.log.push({q: spec, res: missed ? 'no' : hinted ? 'hint' : 'yes', tags: Q.tags}); if (ses.len) $('pbar').style.width = ses.n / ses.len * 100 + '%';
+  $('check').hidden = $('reveal').hidden = $('hint').hidden = true; $('next').textContent = ses.len && ses.n >= ses.len ? 'شاهد نتيجتك' : 'السؤال التالي'; $('next').className = 'main'; $('fb').insertAdjacentHTML('beforeend', '<div class="sol"><h3>الحل</h3>' + Q.sol() + '</div>');
+  for (const i of $('fields').querySelectorAll('input,.choices button,.keys button')) i.disabled = true; for (const l of $('fields').querySelectorAll('label[hidden]')) l.remove(); $('next').focus({preventScroll: true});
+}
 function verify() {
-  if (!Q || done) return; let res = Q.board ? [Q.grade(board.get())] : Q.choices ? [choice === null ? {kind: 'unread', msg: 'اختر جوابًا أولًا.'} : Q.grade(Q.choices[choice])] : Q.fields.map((f, i) => { const r = f.grade($('a' + i).value); $('a' + i).className = r.kind; return {...r, f}; });
-  const bad = res.filter(r => r.kind !== 'ok'); if (!bad.length) { count(true); $('fb').className = 'ok'; $('fb').innerHTML = '<p class="big">' + (missed ? 'صحيح الآن.' : 'صحيح.') + '</p>'; finish(true); return; }
+  if (!Q || done) return; const res = [];
+  if (Q.board) res.push(Q.grade(board.get()));
+  if (Q.choices) res.push({...(choice === null ? {kind: 'unread', msg: 'اختر جوابًا أولًا.'} : Q.grade(Q.choices[choice])), f: {label: 'نوع الخطأ'}});
+  if (Q.fields && !(Q.skip && choice !== null && Q.skip(Q.choices[choice]))) Q.fields.forEach((f, i) => { if (Q.seq && i !== at) return; const r = f.grade($('a' + i).value); $('a' + i).className = r.kind; res.push({...r, f}); });
+  const bad = res.filter(r => r.kind !== 'ok');
+  if (!bad.length && Q.seq && at < Q.fields.length - 1) { $('a' + at).disabled = true; at++; const n = $('a' + at); n.closest('label').hidden = false; n.focus({preventScroll: true}); $('fb').className = 'ok'; $('fb').innerHTML = '<p class="big">صحيح. أكمل الخطوة التالية.</p>'; return; }
+  if (!bad.length) { count(true); $('fb').className = 'ok'; $('fb').innerHTML = '<p class="big">' + (missed ? 'صحيح الآن.' : hinted ? 'صحيح، بمساعدة التلميح.' : 'صحيح.') + '</p>'; finish(); return; }
   const wrong = bad.some(r => r.kind === 'wrong'); if (wrong) count(false); $('fb').className = wrong ? 'wrong' : 'near';
-  $('fb').innerHTML = '<p class="big">' + (wrong ? 'غير صحيح. حاول مرة أخرى.' : bad.every(r => r.kind === 'near') ? 'قريب جدًا، ولم تُحسب خطأ.' : 'أكمل الجواب، ولم تُحسب خطأ.') + '</p>' + bad.map(r => '<p>' + (res.length > 1 && !r.f.num ? r.f.label + ': ' : '') + r.msg + '</p>' + (r.note ? '<p>' + r.note + '</p>' : '') + (r.other ? '<p class="mut">' + (/كتبته|آخر، وهو/.test(r.msg) ? '' : 'اسمك يصف هذا المركب:') + '</p><div class="sheet">' + draw(toModel(r.other)) + '</div>' : '')).join('');
+  $('fb').innerHTML = '<p class="big">' + (wrong ? 'غير صحيح. حاول مرة أخرى.' : bad.every(r => r.kind === 'near') ? 'قريب جدًا، ولم تُحسب خطأ.' : 'أكمل الجواب، ولم تُحسب خطأ.') + '</p>' + bad.map(r => '<p>' + (res.length > 1 && !r.f?.num ? r.f.label + ': ' : '') + r.msg + '</p>' + (r.note ? '<p>' + r.note + '</p>' : '') + (r.other ? '<p class="mut">' + (/كتبته|آخر، وهو/.test(r.msg) ? '' : 'اسمك يصف هذا المركب:') + '</p><div class="sheet">' + draw(toModel(r.other)) + '</div>' : '')).join('');
+}
+function summary() {
+  const L = ses.log, c = r => L.filter(x => x.res === r), yes = c('yes').length, hint = c('hint').length, no = c('no'), names = {...TYPES, ...FAMS, hal: 'المركبات مع هالوجينات', nohal: 'المركبات بدون هالوجينات'}, w = {};
+  for (const x of L) for (const t of x.tags) { const s = w[t] ||= [0, 0]; s[1]++; if (x.res === 'no') s[0]++; } const weak = Object.entries(w).filter(([, v]) => v[1] > 1 && v[0] / v[1] >= .5).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1]).slice(0, 2).map(([k]) => names[k]);
+  $('qwrap').hidden = true; $('sum').hidden = false;
+  $('sum').innerHTML = '<h2>انتهت الجلسة</h2><p class="score">' + yes + ' من ' + L.length + '</p><p>' + (hint ? 'ومعها ' + hint + ' بمساعدة التلميح. ' : '') + (no.length ? 'أخطأت في ' + no.length + '.' : 'لم تخطئ في أي سؤال.') + (weak.length ? ' ركّز على: ' + weak.join('، ') + '.' : '') + '</p><div class="row"><button type="button" class="main" id="more">جلسة جديدة</button>' + (no.length ? '<button type="button" id="redo">أعد أخطائي (' + no.length + ')</button>' : '') + '</div>' + (no.length ? '<h3>راجع أخطاءك</h3>' + no.map(x => { const o = make(x.q); return '<details><summary>' + o.title + '</summary><div class="sheet">' + o.fig + '</div>' + o.sol() + '</details>'; }).join('') : '');
+  $('more').onclick = () => start(); if (no.length) $('redo').onclick = () => start(no.map(x => x.q)); $('sum').scrollIntoView({block: 'nearest'});
 }
 function stats() {
   const L = {...TYPES, ...FAMS, hal: 'مع هالوجينات', nohal: 'بدون هالوجينات'}, all = Object.keys(TYPES).reduce((a, k) => { const s = S.stats[k] || [0, 0]; return [a[0] + s[0], a[1] + s[1]]; }, [0, 0]);
@@ -93,17 +161,22 @@ function stats() {
   $('due').textContent = S.retry.length ? 'أسئلة أخطأت فيها وستعود إليك: ' + S.retry.length : '';
 }
 $('qf').onsubmit = e => { e.preventDefault(); if (done) next(); else verify(); };
-$('reveal').onclick = () => { if (!missed) count(false); $('fb').className = 'near'; $('fb').innerHTML = ''; finish(false); };
-$('next').onclick = () => { next(); };
-$('fields').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b && !done) { choice = +b.dataset.ch; for (const x of $('fields').querySelectorAll('[data-ch]')) x.setAttribute('aria-checked', x === b); } });
+$('reveal').onclick = () => { count(false); $('fb').className = 'near'; $('fb').innerHTML = ''; finish(); };
+$('next').onclick = () => { if (!done && ses.queue) ses.n++; next(); };
+$('hint').onclick = () => { if (!Q || done || hinted >= Q.hints.length) return; $('hints').insertAdjacentHTML('beforeend', '<li>' + Q.hints[hinted++] + '</li>'); $('hint').textContent = 'تلميح آخر'; if (hinted >= Q.hints.length) $('hint').hidden = true; };
+$('fields').addEventListener('mousedown', e => { if (e.target.closest('[data-key]')) e.preventDefault(); });
+$('fields').addEventListener('click', e => { const b = e.target.closest('[data-ch],[data-key]'); if (!b || done) return;
+  if (b.dataset.key) { const i = $('a0'), a = i.selectionStart ?? i.value.length, z = i.selectionEnd ?? a, k = b.dataset.key; if (k === '⌫') i.setRangeText('', a === z ? a - (i.value.slice(0, a).match(/(CH\d?|Br|Cl|OH|.)$/i)?.[0].length || 0) : a, z, 'end'); else i.setRangeText(k, a, z, 'end'); i.dispatchEvent(new Event('input', {bubbles: true})); return; }
+  choice = +b.dataset.ch; for (const x of $('fields').querySelectorAll('[data-ch]')) x.setAttribute('aria-checked', x === b); if (Q.skip) $('a0').closest('label').hidden = Q.skip(Q.choices[choice]); });
 $('fields').addEventListener('input', e => { const l = $('live'); if (!l) return; const t = e.target.value; if (!t.trim() || !isFormula(t)) { l.innerHTML = ''; return; } try { l.innerHTML = draw(toModel(parseCond(t)), {scale: .7}); } catch (x) { l.innerHTML = ''; } });
+addEventListener('keydown', e => { if (e.code !== 'KeyZ' || !(e.ctrlKey || e.metaKey || e.altKey) || e.target.matches('input')) return; const b = !$('make').hidden ? mk : !$('train').hidden && !done ? board : null; if (b) { e.preventDefault(); b.undo(); } });
 
 /* ---------- الإعدادات ---------- */
 function settings() {
-  for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', k === 'fams' ? S.fams.includes(v) : String(S[k]) === v); }
+  for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', k === 'fams' ? S.fams.includes(v) : k === 'strict' ? S.strict : String(S[k]) === v); }
   $('minec').textContent = S.mine.length ? ' (' + S.mine.length + ')' : '';
 }
-$('opts').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const [k, v] = b.dataset.set.split(':'); if (k === 'fams') { const s = S.fams.includes(v) ? S.fams.filter(x => x !== v) : [...S.fams, v]; if (!s.length) return; S.fams = s; } else S[k] = k === 'level' ? +v : v; save(); settings(); next(); };
+$('opts').onclick = $('opts2').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const [k, v] = b.dataset.set.split(':'); if (k === 'fams') { const s = S.fams.includes(v) ? S.fams.filter(x => x !== v) : [...S.fams, v]; if (!s.length) return; S.fams = s; } else if (k === 'strict') { S.strict = !S.strict; save(); settings(); return; } else S[k] = /^(level|len)$/.test(k) ? +v : v; save(); settings(); start(); };
 $('clear').onclick = () => { S.stats = {}; S.retry = []; S.n = 0; save(); stats(); };
 
 /* ---------- اصنع مركبًا ---------- */
@@ -141,4 +214,4 @@ function tab(t) { for (const x of TABS) $(x).hidden = x !== t; for (const a of $
 const route = () => tab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'train');
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 $('theme').onclick = () => { const r = document.documentElement, t = getComputedStyle(r).colorScheme === 'dark' ? 'light' : 'dark'; r.dataset.mode = t; try { localStorage.setItem('organic-theme', t); } catch (e) {} };
-history.scrollRestoration = 'manual'; settings(); stats(); mine(); next(); route(); addEventListener('load', () => scrollTo(0, 0));
+history.scrollRestoration = 'manual'; settings(); stats(); mine(); start(); route(); addEventListener('load', () => scrollTo(0, 0));

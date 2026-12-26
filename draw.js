@@ -41,20 +41,21 @@ const solved = g => { const m = toModel(g); return draw(m, {nums: Array.from({le
 const TOOLS = [['CH3', 'methyl'], ['C2H5', 'ethyl'], ['CH2CH2CH3', 'propyl'], ['CH(CH3)2', 'isopropyl'], ['F', 'fluoro'], ['Cl', 'chloro'], ['Br', 'bromo'], ['I', 'iodo']];
 const blank = N => ({N, b: Array(N - 1).fill(1), s: Array.from({length: N}, () => [])});
 function Board(el, model, changed) {
-  let m = model, tool = 'CH3', tip = '';
-  el.innerHTML = '<div class="tools"><div class="step"><button type="button" data-n="-1" aria-label="أنقص كربونًا">−</button><b></b><button type="button" data-n="1" aria-label="زد كربونًا">+</button></div><div class="pal" role="group" aria-label="اختر التفرع">' + TOOLS.map(([t, n]) => '<button type="button" data-t="' + t + '" class="' + (HALO[t] ? 'h ' + t : '') + '" title="' + n + '"><bdi dir="ltr">' + sub(t) + '</bdi></button>').join('') + '</div><button type="button" data-x>مسح</button></div><div class="sheet"></div><p class="tip"></p>';
+  let m = model, tool = 'CH3', tip = ''; const past = [];
+  el.innerHTML = '<div class="tools"><div class="step"><button type="button" data-n="-1" aria-label="أنقص كربونًا">−</button><b></b><button type="button" data-n="1" aria-label="زد كربونًا">+</button></div><div class="pal" role="group" aria-label="اختر التفرع">' + TOOLS.map(([t, n]) => '<button type="button" data-t="' + t + '" class="' + (HALO[t] ? 'h ' + t : '') + '" title="' + n + '"><bdi dir="ltr">' + sub(t) + '</bdi></button>').join('') + '</div><button type="button" data-u>تراجع</button><button type="button" data-x>مسح</button></div><div class="sheet"></div><p class="tip"></p>';
   const q = s => el.querySelector(s);
-  const show = () => { q('.step b').textContent = m.N + (m.N === 1 ? ' كربون' : m.N === 2 ? ' كربونان' : ' كربونات'); q('[data-n="-1"]').disabled = m.N < 2; q('[data-n="1"]').disabled = m.N > 9; for (const b of el.querySelectorAll('[data-t]')) b.setAttribute('aria-pressed', b.dataset.t === tool);
+  const show = () => { q('.step b').textContent = m.N + (m.N === 1 ? ' كربون' : m.N === 2 ? ' كربونان' : ' كربونات'); q('[data-u]').disabled = !past.length; q('[data-n="-1"]').disabled = m.N < 2; q('[data-n="1"]').disabled = m.N > 9; for (const b of el.querySelectorAll('[data-t]')) b.setAttribute('aria-pressed', b.dataset.t === tool);
     q('.sheet').innerHTML = draw(m, {edit: true}); q('.tip').innerHTML = tip || 'اختر تفرعًا ثم اضغط على الكربون لإضافته. اضغط على الرابطة لتغييرها، وعلى التفرع لحذفه.'; tip = ''; changed(m); };
-  const act = e => { const t = e.target.closest('[data-n],[data-t],[data-x],[data-c],[data-g],[data-bond]'); if (!t) return; const d = t.dataset;
+  const undo = () => { if (past.length) { m = past.pop(); show(); } };
+  const act = e => { if (e.target.closest('[data-u]')) return undo(); const was = m, t = e.target.closest('[data-n],[data-t],[data-x],[data-c],[data-g],[data-bond]'); if (!t) return; const d = t.dataset;
     if (d.n) { if (+d.n > 0) { m = {N: m.N + 1, b: [...m.b, 1], s: [...m.s, []]}; const i = m.N - 2; if (free(m, i) < 0) { m.s[i] = m.s[i].slice(0, free(m, i)); } }
       else { m = {N: m.N - 1, b: m.b.slice(0, -1), s: m.s.slice(0, -1)}; const i = m.N - 1; if (i) m.s[i] = m.s[i].filter(x => HALO[x]); else m.s[i] = m.s[i].filter(x => HALO[x]); } }
     else if (d.t) tool = d.t;
     else if (d.x !== undefined) m = blank(m.N);
     else if (d.c) { const i = +d.c; if (!HALO[tool] && (i === 0 || i === m.N - 1)) tip = 'إضافة كربون على الطرف تطوّل السلسلة ولا تصنع تفرعًا. استعمل زر + لزيادة الكربونات.'; else if (free(m, i) < 1) tip = 'هذا الكربون له 4 روابط، فلا يقبل المزيد.'; else m = {...m, s: m.s.map((l, k) => k === i ? [...l, tool] : l)}; }
     else if (d.g) { const [i, k] = d.g.split(',').map(Number); m = {...m, s: m.s.map((l, j) => j === i ? l.filter((_, n) => n !== k) : l)}; }
-    else { const i = +d.bond, room = Math.min(free(m, i), free(m, i + 1)), o = m.b[i] < 3 && room > 0 ? m.b[i] + 1 : 1; if (o === m.b[i]) tip = 'لا مكان لرابطة إضافية هنا: أحد الكربونين له 4 روابط.'; m = {...m, b: m.b.map((x, k) => k === i ? o : x)}; }
-    show(); };
+    else { const i = +d.bond, room = Math.min(free(m, i), free(m, i + 1)), o = m.b[i] < 3 && room > 0 ? m.b[i] + 1 : 1; if (o === m.b[i]) tip = 'لا مكان لرابطة إضافية هنا: أحد الكربونين له 4 روابط.'; m = o === m.b[i] ? m : {...m, b: m.b.map((x, k) => k === i ? o : x)}; }
+    if (m !== was) past.push(was); show(); };
   el.onclick = act; el.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('g')) { e.preventDefault(); act(e); } };
-  show(); return {get: () => m, set: x => { m = x; show(); }};
+  show(); return {get: () => m, set: x => { past.push(m); m = x; show(); }, undo};
 }
