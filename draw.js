@@ -13,6 +13,7 @@ const spans = t => t.replace(/(\d+)|([^\d]+)/g, (_, d, x) => d ? '<tspan dy="6" 
 const sub = t => t.replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>');
 
 function draw(m, o = {}) {
+  if (m.N === 1 && !o.edit) m = {...m, s: [[...m.s[0], ...Array(free(m, 0)).fill('H')]]}; // كربون واحد: نرسم روابطه الأربع كلها
   const wide = m.s.some((l, i) => l.some(t => tw(t) > 62) && m.N > 1), sp = wide ? 122 : 88, H = 62, up = [], dn = [];
   const slots = m.s.map((l, i) => l.map((t, k) => ({t, k}))), side = {L: null, R: null}; let eu = -99, ed = -99;
   const left = m.N === 1 ? m.s[0].length > 2 : m.s[0].length > 2, right = m.N === 1 ? m.s[0].length > 3 : m.s[m.N - 1].length > 2;

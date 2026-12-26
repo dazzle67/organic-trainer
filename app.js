@@ -174,9 +174,11 @@ addEventListener('keydown', e => { if (e.code !== 'KeyZ' || !(e.ctrlKey || e.met
 /* ---------- الإعدادات ---------- */
 function settings() {
   for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', k === 'fams' ? S.fams.includes(v) : k === 'strict' ? S.strict : String(S[k]) === v); }
-  $('minec').textContent = S.mine.length ? ' (' + S.mine.length + ')' : '';
+  $('typesel').replaceChildren(...Object.entries({mix: 'خليط من كل الأنواع', ...TYPES, mine: 'أسئلتي' + (S.mine.length ? ' (' + S.mine.length + ')' : '')}).map(([k, v]) => new Option(v, k, false, S.type === k)));
 }
-$('opts').onclick = $('opts2').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const [k, v] = b.dataset.set.split(':'); if (k === 'fams') { const s = S.fams.includes(v) ? S.fams.filter(x => x !== v) : [...S.fams, v]; if (!s.length) return; S.fams = s; } else if (k === 'strict') { S.strict = !S.strict; save(); settings(); return; } else S[k] = /^(level|len)$/.test(k) ? +v : v; save(); settings(); start(); };
+$('typesel').onchange = () => { S.type = $('typesel').value; save(); start(); };
+$('cfg').onclick = () => { const h = $('opts').hidden = !$('opts').hidden; $('cfg').setAttribute('aria-expanded', !h); $('cfg').textContent = h ? 'الإعدادات' : 'إغلاق الإعدادات'; };
+$('opts').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const [k, v] = b.dataset.set.split(':'); if (k === 'fams') { const s = S.fams.includes(v) ? S.fams.filter(x => x !== v) : [...S.fams, v]; if (!s.length) return; S.fams = s; } else if (k === 'strict') { S.strict = !S.strict; save(); settings(); return; } else S[k] = /^(level|len)$/.test(k) ? +v : v; save(); settings(); start(); };
 $('clear').onclick = () => { S.stats = {}; S.retry = []; S.n = 0; save(); stats(); };
 
 /* ---------- اصنع مركبًا ---------- */
