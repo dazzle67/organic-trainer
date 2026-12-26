@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مدرّب الكيمياء العضوية</title>
+<meta name="claude:search" content="موقع عربي للتدرب على تسمية الهيدروكربونات والهالوجينات وإكمال المعادلات. يعطي أسئلة عشوائية، فتكتب الجواب بالإنجليزية ويصححه ويشرح الخطأ، وفيه لوحة تبني فيها مركبًا فيظهر اسمه. Arabic organic chemistry trainer: IUPAC and common names, halogens, reactions, molecule builder, random quiz.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="أسئلة عشوائية في تسمية الهيدروكربونات والهالوجينات وإكمال المعادلات، مع تصحيح وشرح.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem('organic-theme');if(t)document.documentElement.dataset.mode=t}catch(e){}</script>
+</head>
+<body>
+<header><div class="in">
+  <h1>مدرّب الكيمياء العضوية</h1>
+  <nav id="nav"><a href="#train">تدرّب</a><a href="#make">اصنع مركبًا</a><a href="#paper">نموذج امتحان</a><a href="#rules">القواعد</a></nav>
+  <button id="theme" type="button" aria-label="تبديل الوضع الداكن والفاتح" title="داكن أو فاتح"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+</div></header>
+
+<main id="train" class="in two">
+  <section>
+    <form id="qf">
+      <p id="again" hidden>سؤال أخطأت فيه من قبل</p>
+      <h2 id="title"></h2>
+      <div id="fig" class="sheet big"></div>
+      <div id="fields"></div>
+      <div class="row" id="acts"><button class="main" id="check">تحقّق</button><button type="button" id="reveal">أظهر الحل</button><button type="button" id="next">تخطَّ</button></div>
+    </form>
+    <div id="fb" role="status"></div>
+  </section>
+  <aside>
+    <div id="opts">
+      <h3>نوع السؤال</h3>
+      <div class="chips"><button data-set="type:mix">خليط</button><button data-set="type:name">التسمية النظامية</button><button data-set="type:common">الشائع والنظامي</button><button data-set="type:build">ارسم من الاسم</button><button data-set="type:eq">أكمل المعادلة</button><button data-set="type:mine">أسئلتي<span id="minec"></span></button></div>
+      <h3>الهالوجينات</h3>
+      <div class="chips"><button data-set="hal:mix">النصف بها والنصف بدونها</button><button data-set="hal:only">بها فقط</button><button data-set="hal:none">بدونها</button></div>
+      <h3>المركبات</h3>
+      <div class="chips"><button data-set="fams:ane">ألكانات</button><button data-set="fams:ene">ألكينات</button><button data-set="fams:yne">ألكاينات</button></div>
+      <h3>المستوى</h3>
+      <div class="chips"><button data-set="level:0">سهل</button><button data-set="level:1">متوسط</button><button data-set="level:2">صعب</button></div>
+    </div>
+    <h3>نتيجتك: <span id="score"></span></h3>
+    <ul id="bars"></ul>
+    <p id="due" class="mut"></p>
+    <button type="button" id="clear">صفّر النتيجة</button>
+  </aside>
+</main>
+
+<main id="make" class="in two" hidden>
+  <section>
+    <h2>ابنِ مركبك وشاهد اسمه</h2>
+    <div id="mb" class="board"></div>
+    <p id="mname" class="made" role="status"></p>
+    <div class="row"><button type="button" class="main" id="keep">احفظه كسؤال</button><button type="button" id="surprise">مركب عشوائي</button><span id="kept" role="status"></span></div>
+    <h3 id="mineh" hidden>أسئلتي المحفوظة</h3><ul id="mine"></ul>
+  </section>
+  <section id="out"></section>
+</main>
+
+<main id="paper" class="in" hidden>
+  <h2>نموذج امتحان عضوية عامة</h2>
+  <p class="mut">أسئلة بأسلوب ورقة الامتحان. فيها مركبات غير الهيدروكربونات: أمين، وحمض، وكيتون، وإيثر.</p>
+  <ol id="exam"></ol>
+</main>
+
+<main id="rules" class="in" hidden>
+  <h2>قواعد التسمية النظامية</h2>
+  <ol class="rules">
+    <li><b>اختر أطول سلسلة.</b> وإذا وُجدت رابطة مزدوجة أو ثلاثية، فيجب أن تكون داخلها. انتبه: قد تمر السلسلة داخل C<sub>2</sub>H<sub>5</sub>.</li>
+    <li><b>رقّم من الطرف الأقرب للرابطة المتعددة.</b> هي مقدّمة على الهالوجين والألكيل.</li>
+    <li><b>إذا لم توجد رابطة متعددة، فأصغر أرقام للتفرعات.</b> الهالوجين والألكيل متساويان، ولا أفضلية لأحدهما.</li>
+    <li><b>إذا تساوت الأرقام، فالرقم الأصغر لمن يسبق أبجديًا.</b> مثل bromo قبل methyl.</li>
+    <li><b>رتّب التفرعات أبجديًا.</b> لا تحسب di وtri وtetra في الترتيب.</li>
+    <li><b>فاصلة بين الأرقام، وشرطة بين الرقم والحرف.</b> مثل <bdi dir="ltr">2,2-dichloro-3-methylbutane</bdi>.</li>
+  </ol>
+  <h2>الهالوجينات في الاسم</h2>
+  <div class="hal"><p class="F"><b>F</b>fluoro<small>شائع: fluoride</small></p><p class="Cl"><b>Cl</b>chloro<small>شائع: chloride</small></p><p class="Br"><b>Br</b>bromo<small>شائع: bromide</small></p><p class="I"><b>I</b>iodo<small>شائع: iodide</small></p></div>
+  <p>في النظامي يأتي الهالوجين أول الاسم مع رقمه: <bdi dir="ltr">2-bromopropane</bdi>. وفي الشائع يأتي آخره ككلمة منفصلة: <bdi dir="ltr">isopropyl bromide</bdi>.</p>
+  <h2>أسماء شائعة تُحفظ</h2>
+  <div class="scroll"><table dir="ltr"><thead><tr><th>Common</th><th>IUPAC</th><th>Formula</th></tr></thead><tbody id="ctab"></tbody></table></div>
+  <p class="mut">الموقع يغطي المركبات مفتوحة السلسلة، ولا يسأل عن cis وtrans.</p>
+</main>
+<script src="chem.js"></script><script src="draw.js"></script><script src="app.js"></script>
+</body>
+</html>
