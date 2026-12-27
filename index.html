@@ -7,13 +7,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="أسئلة عشوائية في تسمية الهيدروكربونات والهالوجينات وإكمال المعادلات، مع تصحيح وشرح.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700&family=Inter:wght@500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>try{const t=localStorage.getItem('organic-theme');if(t)document.documentElement.dataset.mode=t}catch(e){}</script>
 </head>
 <body>
 <header><div class="in">
   <h1>مدرّب الكيمياء العضوية</h1>
-  <nav id="nav"><a href="#train">تدرّب</a><a href="#make">اصنع مركبًا</a><a href="#paper">نموذج امتحان</a><a href="#rules">القواعد</a></nav>
+  <nav id="nav"><a href="#train">تدرّب</a><a href="#make">اصنع مركبًا</a><a href="#paper">امتحان</a><a href="#rules">القواعد</a></nav>
   <button id="theme" type="button" aria-label="تبديل الوضع الداكن والفاتح" title="داكن أو فاتح"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
 </div></header>
 
@@ -22,7 +22,8 @@
   <div id="opts" hidden>
     <div><h3>الهالوجينات</h3><div class="chips"><button data-set="hal:mix">نصف الأسئلة</button><button data-set="hal:only">كلها</button><button data-set="hal:none">بدونها</button></div></div>
     <div><h3>المستوى</h3><div class="chips"><button data-set="level:0">سهل</button><button data-set="level:1">متوسط</button><button data-set="level:2">صعب</button></div></div>
-    <div><h3>المركبات</h3><div class="chips"><button data-set="fams:ane">ألكانات</button><button data-set="fams:ene">ألكينات</button><button data-set="fams:yne">ألكاينات</button></div></div>
+    <div><h3>ما درسته من المركبات</h3><div class="chips"><button data-set="fams:ane">ألكانات</button><button data-set="fams:ene">ألكينات</button><button data-set="fams:yne">ألكاينات</button></div></div>
+    <div class="wide"><h3>ما درسته من التفاعلات</h3><div class="chips"><button data-set="off:add">إضافة H₂ والهالوجين</button><button data-set="off:hx">إضافة HX (ماركوفنيكوف)</button><button data-set="off:water">إضافة الماء</button><button data-set="off:elim">الحذف</button><button data-set="off:alk">الاستبدال وفورتز</button><button data-set="off:comb">الاحتراق</button><button data-set="off:prep">تفاعلات التحضير</button></div></div>
     <div><h3>عدد الأسئلة</h3><div class="chips"><button data-set="len:5">5</button><button data-set="len:10">10</button><button data-set="len:20">20</button><button data-set="len:0">بلا حد</button></div></div>
     <div><h3>الكتابة</h3><div class="chips"><button data-set="strict:1">دقّق الشرطات والفواصل</button></div></div>
   </div>
@@ -39,10 +40,15 @@
     <ol id="hints" role="status"></ol>
     <div id="fb" role="status"></div>
   </div>
-  <details id="res"><summary>نتيجتك: <span id="score"></span></summary>
+  <details id="res"><summary>تقدّمك: <span id="score"></span></summary>
     <ul id="bars"></ul>
-    <p id="due" class="mut"></p>
-    <button type="button" id="clear">صفّر النتيجة</button>
+    <p id="due"></p>
+    <button type="button" id="review" hidden>راجع أخطائي الآن</button>
+    <h3 id="trendh" hidden>جلساتك الأخيرة</h3><div id="trend"></div>
+    <h3>انقل تقدّمك إلى جهاز آخر</h3>
+    <p class="mut">تقدّمك محفوظ في هذا المتصفح فقط. نزّله في ملف، ثم افتح الملف من الجهاز الثاني.</p>
+    <div class="row"><button type="button" id="save">صدّر تقدّمي</button><button type="button" id="load">استورد تقدّمي</button><button type="button" id="clear">صفّر تقدّمي</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <p id="moved" role="status"></p>
   </details>
 </main>
 
@@ -57,10 +63,19 @@
   <section id="out"></section>
 </main>
 
-<main id="paper" class="in" hidden>
-  <h2>نموذج امتحان عضوية عامة</h2>
-  <p class="mut">أسئلة بأسلوب ورقة الامتحان. فيها مركبات غير الهيدروكربونات: أمين، وحمض، وكيتون، وإيثر.</p>
-  <ol id="exam"></ol>
+<main id="paper" class="in one" hidden>
+  <div id="exhome">
+    <h2>امتحان جديد في كل مرة</h2>
+    <p>5 معادلات تكملها و5 مركبات تسمّيها، من 20 درجة. لا تلميحات أثناء الامتحان، والتصحيح بعد التسليم.</p>
+    <div class="row"><label for="mins">الوقت</label><select id="mins"><option value="30">30 دقيقة</option><option value="60">ساعة</option><option value="0">بلا وقت</option></select></div>
+    <div class="row"><button type="button" class="main" id="exgo">ابدأ الامتحان</button><button type="button" id="exprint">اطبع ورقة مع إجاباتها</button></div>
+    <h3 id="exh" hidden>امتحاناتك الأخيرة</h3><div id="extrend"></div>
+  </div>
+  <div id="exrun" hidden></div>
+  <details id="oldexam"><summary>أسئلة ورقة الامتحان الأصلية</summary>
+    <p class="mut">فيها مركبات غير الهيدروكربونات: أمين، وحمض، وكيتون، وإيثر.</p>
+    <ol id="exam"></ol>
+  </details>
 </main>
 
 <main id="rules" class="in" hidden>
@@ -80,6 +95,7 @@
   <div class="scroll"><table dir="ltr"><thead><tr><th>Common</th><th>IUPAC</th><th>Formula</th></tr></thead><tbody id="ctab"></tbody></table></div>
   <p class="mut">الموقع يغطي المركبات مفتوحة السلسلة، ولا يسأل عن cis وtrans.</p>
 </main>
-<script src="chem.js?v=2"></script><script src="draw.js?v=3"></script><script src="app.js?v=3"></script>
+<div id="print" aria-hidden="true"></div>
+<script src="chem.js?v=2"></script><script src="draw.js?v=3"></script><script src="app.js?v=4"></script><script src="exam.js?v=1"></script>
 </body>
 </html>

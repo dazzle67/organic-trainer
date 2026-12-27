@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id), KEY = 'organic-v1', rnd = n => Math.floor(Math.random() * n), any = a => a[rnd(a.length)], mix = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 const TYPES = {name: 'التسمية النظامية', common: 'الاسم الشائع والنظامي', step: 'خطوة بخطوة', err: 'اكتشف الخطأ', build: 'ارسم من الاسم', eq: 'أكمل المعادلة'}, FAMS = {ane: 'ألكانات', ene: 'ألكينات', yne: 'ألكاينات'};
-const S = {type: 'mix', fams: ['ane', 'ene', 'yne'], hal: 'mix', level: 1, len: 10, strict: false, stats: {}, mine: [], retry: [], n: 0};
+const S = {type: 'mix', fams: ['ane', 'ene', 'yne'], hal: 'mix', level: 1, len: 10, strict: false, stats: {}, mine: [], retry: [], n: 0, off: [], hist: [], exam: null, mins: 30};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 // كيس عشوائي: كل خيار يظهر بالتساوي قبل أن يتكرر
@@ -21,14 +21,17 @@ function random(fam, hal, level) {
 }
 const small = (un, X, vic) => { for (;;) { const N = 2 + rnd(4), m = blank(N); if (un) m.b[rnd(N - 1)] = un; if (N > 2 && !rnd(3)) { const i = 1 + rnd(N - 2); if (free(m, i) > 0) m.s[i].push('CH3'); } if (X) { const i = rnd(vic ? N - 1 : N); if (free(m, i) < 1 || vic && free(m, i + 1) < 1) continue; m.s[i].push(X); if (vic) m.s[i + 1].push(X); } return m; } };
 const RXF = {ane: {h: ['sub', 'wurtz'], n: ['comb', 'fix', 'h2']}, ene: {h: ['x2', 'hx', 'hx', 'anti', 'koh', 'zn'], n: ['h2', 'hyd', 'fix']}, yne: {h: ['1hx', '1hx', '2hx', '1x2', '2x2', 'nh2'], n: ['2h2', 'lind', 'fix']}};
+// مجموعات التفاعلات التي يختار منها الطالب ما درسه
+const GROUPS = {add: ['h2', '2h2', 'lind', 'x2', '1x2', '2x2'], hx: ['hx', 'anti', '1hx', '2hx'], water: ['hyd'], elim: ['koh', 'zn', 'nh2'], alk: ['sub', 'wurtz'], comb: ['comb'], prep: []};
+const groupOf = (id, i) => id === 'fix' ? FIX[i].g || 'prep' : Object.keys(GROUPS).find(k => GROUPS[k].includes(id)), allowed = q => !/^(eq|comb|fix)$/.test(q.k) || !S.off.includes(groupOf(q.k === 'eq' ? q.id : q.k, q.i));
 const FIX = [
-  {f: 'yne', l: 'CH≡CH + H2O', cat: 'HgSO4 / H2SO4', a: ['CH3CHO', 'acetaldehyde', 'ethanal'], why: 'يُضاف الماء للرابطة الثلاثية فيتكوّن كحول فينيلي غير ثابت، ويتحول إلى أسيتالدهيد.'},
-  {f: 'yne', l: 'CH3-C≡CH + H2O', cat: 'HgSO4 / H2SO4', a: ['CH3COCH3', 'acetone', 'propanone', 'propan-2-one', '2-propanone'], why: 'حسب ماركوفنيكوف يذهب OH للكربون الأوسط، ثم يتحول الناتج إلى كيتون.'},
+  {f: 'yne', g: 'water', l: 'CH≡CH + H2O', cat: 'HgSO4 / H2SO4', a: ['CH3CHO', 'acetaldehyde', 'ethanal'], why: 'يُضاف الماء للرابطة الثلاثية فيتكوّن كحول فينيلي غير ثابت، ويتحول إلى أسيتالدهيد.'},
+  {f: 'yne', g: 'water', l: 'CH3-C≡CH + H2O', cat: 'HgSO4 / H2SO4', a: ['CH3COCH3', 'acetone', 'propanone', 'propan-2-one', '2-propanone'], why: 'حسب ماركوفنيكوف يذهب OH للكربون الأوسط، ثم يتحول الناتج إلى كيتون.'},
   {f: 'yne', l: 'CaC2 + 2H2O', by: 'Ca(OH)2', a: ['CH≡CH', 'HC≡CH', 'C2H2', 'acetylene', 'ethyne'], why: 'تحضير الأسيتيلين من كربيد الكالسيوم والماء.'},
   {f: 'ane', l: 'CH3COONa + NaOH', cat: 'CaO, heat', by: 'Na2CO3', a: ['CH4', 'methane'], why: 'نزع الكربوكسيل: ينتج ألكان أقل بكربون واحد من ملح الحمض.'},
   {f: 'ane', l: 'CH3MgBr + H2O', by: 'Mg(OH)Br', a: ['CH4', 'methane'], why: 'كاشف جرينيارد يأخذ H من الماء، فينتج الألكان.'},
   {f: 'ane', l: 'C2H5MgBr + H2O', by: 'Mg(OH)Br', a: ['C2H6', 'CH3CH3', 'ethane'], why: 'كاشف جرينيارد يأخذ H من الماء، فينتج الألكان.'},
-  {f: 'ene', l: 'CH3CH2OH', cat: 'H2SO4, 170°C', by: 'H2O', a: ['CH2=CH2', 'C2H4', 'ethylene', 'ethene'], why: 'نزع الماء من الكحول يعطي ألكين.'},
+  {f: 'ene', g: 'elim', l: 'CH3CH2OH', cat: 'H2SO4, 170°C', by: 'H2O', a: ['CH2=CH2', 'C2H4', 'ethylene', 'ethene'], why: 'نزع الماء من الكحول يعطي ألكين.'},
 ];
 const FUEL = [['CH4', 1, 4], ['C2H6', 2, 6], ['C3H8', 3, 8], ['C4H10', 4, 10], ['C5H12', 5, 12], ['C2H4', 2, 4], ['C3H6', 3, 6], ['C2H2', 2, 2]];
 function reaction(id) {
@@ -37,14 +40,24 @@ function reaction(id) {
     const g = toGraph(m), x = r.X ? X : g.el.find(e => HALO[e]), p = r.run(g, x); if (!p || analyse(p).N > 10 || nameOf(p).includes('(') || nameOf(g).includes('(')) continue;
     return {k: 'eq', id, X: x, m: rnd(2) ? m : reverse(m), form: any(['p', 'p', 'p', 'r', 'c'])}; }
 }
+// يختار تفاعلًا ضمن ما درسه الطالب، ويحافظ على نسبة الهالوجينات قدر الإمكان
+function eqSpec(fam, hal) {
+  const pool = (f, h) => RXF[f][h ? 'h' : 'n'].filter(id => id === 'fix' ? FIX.some((x, i) => x.f === f && !S.off.includes(groupOf('fix', i))) : !S.off.includes(groupOf(id))).map(id => f + ':' + id), all = (fs, hs) => fs.flatMap(f => hs.flatMap(h => pool(f, h)));
+  const [f, id] = draws('rx', [all([fam], [hal]), all(S.fams, [hal]), all([fam], [!hal]), all(Object.keys(FAMS), [hal, !hal])].find(l => l.length)).split(':');
+  return id === 'comb' ? {k: 'comb', i: rnd(FUEL.length)} : id === 'fix' ? {k: 'fix', i: any(FIX.flatMap((x, i) => x.f === f && !S.off.includes(groupOf('fix', i)) ? [i] : []))} : reaction(id);
+}
+const low = keys => keys.filter(k => S.stats[k] && S.stats[k][1] >= 5 && S.stats[k][0] / S.stats[k][1] < .6);
 function fresh() {
-  if (S.type === 'mine') return S.mine.length ? {k: 'name', m: S.mine[draws('mine', S.mine.map((_, i) => i))]} : null;
-  const i = S.retry.findIndex(r => r.due <= S.n && (S.type === 'mix' || S.type === r.q.k || S.type === 'eq' && /^(comb|fix)$/.test(r.q.k))); if (i >= 0) return {...S.retry.splice(i, 1)[0].q, again: true};
-  const type = S.type === 'mix' ? draws('type', ['name', 'name', 'common', 'build', 'eq', 'eq', 'err', 'err', 'step']) : S.type, fam = draws('fam' + type, S.fams), hal = S.hal === 'mix' ? draws('hal' + type + fam, [true, false]) : S.hal === 'only';
-  if (type === 'eq') { const id = draws('rx', RXF[fam][hal ? 'h' : 'n']); if (id === 'comb') return {k: 'comb', i: rnd(FUEL.length)}; if (id === 'fix') return {k: 'fix', i: any(FIX.flatMap((x, i) => x.f === fam ? [i] : []))}; return reaction(id); }
-  if (type === 'common') { const fit = COMMONS.flatMap((c, i) => { const d = analyse(c.g), f = d.un.length ? d.un[0].o === 2 ? 'ene' : 'yne' : 'ane', h = halides(c.g).length > 0; return f === fam && h === hal ? [i] : []; }); return {k: 'common', i: draws('common', fit.length ? fit : COMMONS.flatMap((c, i) => (halides(c.g).length > 0) === hal ? [i] : []))}; }
+  if (S.type === 'mine') return S.mine.length ? {k: 'name', m: S.mine[draws('mine', S.mine.map((_, i) => i))], mine: true} : null;
+  // المراجعة سؤال من كل ثلاثة على الأكثر
+  const i = ses.n % 3 !== 2 ? -1 : S.retry.findIndex(r => r.due <= S.n && allowed(r.q) && (S.type === 'mix' || S.type === r.q.k || S.type === 'eq' && /^(comb|fix)$/.test(r.q.k))); if (i >= 0) return {...S.retry[i].q, again: true};
+  const lt = low(Object.keys(TYPES)), lf = low(S.fams), type = S.type === 'mix' ? lt.length && !rnd(3) ? any(lt) : draws('type', ['name', 'name', 'common', 'build', 'eq', 'eq', 'err', 'err', 'step']) : S.type, fam = lf.length && !rnd(3) ? any(lf) : draws('fam' + type, S.fams), hal = S.hal === 'mix' ? draws('hal' + type + fam, [true, false]) : S.hal === 'only';
+  if (type === 'eq') return eqSpec(fam, hal);
+  if (type === 'common') return commonSpec(fam, hal);
   if (type === 'err') return errSpec(fam, hal);
   return {k: type, m: random(fam, hal, S.level), ...(type === 'name' && draws('txt', [1, 0, 0]) ? {txt: true} : {})};
+}
+function commonSpec(fam, hal) { const fit = COMMONS.flatMap((c, i) => { const d = analyse(c.g), f = d.un.length ? d.un[0].o === 2 ? 'ene' : 'yne' : 'ane', h = halides(c.g).length > 0; return f === fam && h === hal ? [i] : []; }); return {k: 'common', i: draws('common', fit.length ? fit : COMMONS.flatMap((c, i) => (halides(c.g).length > 0) === hal ? [i] : []))};
 }
 
 /* ---------- من المواصفات إلى سؤال ---------- */
@@ -128,10 +141,14 @@ function next() {
   if (Q.board) board = Board($('qb'), blank(4), () => {});
   $('check').hidden = $('reveal').hidden = $('hint').hidden = false; $('hint').textContent = 'تلميح'; $('next').textContent = 'تخطَّ'; $('next').className = ''; if (matchMedia('(pointer:fine)').matches) $('a0')?.focus({preventScroll: true});
 }
-function count(ok) {
-  if (missed) return; S.n++; if (!ok || !hinted) for (const t of Q.tags) { const s = S.stats[t] ||= [0, 0]; s[1]++; if (ok) s[0]++; }
-  if (!ok) { missed = true; if (S.type !== 'mine') { const {again, ...q} = spec; S.retry.push({q, due: S.n + 3}); S.retry = S.retry.slice(-30); } } save(); stats();
+// السؤال الخاطئ يعود بعد 3 أسئلة، ثم 8، ثم 20، ولا يخرج من القائمة إلا بعد 3 إجابات صحيحة بلا تلميح
+const bare = q => { const {again, ...r} = q; return r; }, qkey = q => JSON.stringify(bare(q)), GAP = [3, 8, 20];
+function record(q, tags, ok, helped) {
+  S.n++; if (!ok || !helped) for (const t of tags) { const s = S.stats[t] ||= [0, 0]; s[1]++; if (ok) s[0]++; }
+  const i = S.retry.findIndex(r => qkey(r.q) === qkey(q)), old = i >= 0 ? S.retry.splice(i, 1)[0] : null, box = ok ? (old?.box || 0) + (helped ? 0 : 1) : 0;
+  if (!q.mine && (!ok || old && box < 3)) S.retry.push({q: bare(q), due: S.n + GAP[box], box}); S.retry = S.retry.slice(-40); save(); stats();
 }
+function count(ok) { if (missed) return; if (!ok) missed = true; record(spec, Q.tags, ok, hinted); }
 function finish() {
   done = true; ses.n++; ses.log.push({q: spec, res: missed ? 'no' : hinted ? 'hint' : 'yes', tags: Q.tags}); if (ses.len) $('pbar').style.width = ses.n / ses.len * 100 + '%';
   $('check').hidden = $('reveal').hidden = $('hint').hidden = true; $('next').textContent = ses.len && ses.n >= ses.len ? 'شاهد نتيجتك' : 'السؤال التالي'; $('next').className = 'main'; $('fb').insertAdjacentHTML('beforeend', '<div class="sol"><h3>الحل</h3>' + Q.sol() + '</div>');
@@ -151,35 +168,46 @@ function verify() {
 function summary() {
   const L = ses.log, c = r => L.filter(x => x.res === r), yes = c('yes').length, hint = c('hint').length, no = c('no'), names = {...TYPES, ...FAMS, hal: 'المركبات مع هالوجينات', nohal: 'المركبات بدون هالوجينات'}, w = {};
   for (const x of L) for (const t of x.tags) { const s = w[t] ||= [0, 0]; s[1]++; if (x.res === 'no') s[0]++; } const weak = Object.entries(w).filter(([, v]) => v[1] > 1 && v[0] / v[1] >= .5).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1]).slice(0, 2).map(([k]) => names[k]);
+  if (!ses.queue) { log('s', yes, L.length); stats(); }
   $('qwrap').hidden = true; $('sum').hidden = false;
   $('sum').innerHTML = '<h2>انتهت الجلسة</h2><p class="score">' + yes + ' من ' + L.length + '</p><p>' + (hint ? 'ومعها ' + hint + ' بمساعدة التلميح. ' : '') + (no.length ? 'أخطأت في ' + no.length + '.' : 'لم تخطئ في أي سؤال.') + (weak.length ? ' ركّز على: ' + weak.join('، ') + '.' : '') + '</p><div class="row"><button type="button" class="main" id="more">جلسة جديدة</button>' + (no.length ? '<button type="button" id="redo">أعد أخطائي (' + no.length + ')</button>' : '') + '</div>' + (no.length ? '<h3>راجع أخطاءك</h3>' + no.map(x => { const o = make(x.q); return '<details><summary>' + o.title + '</summary><div class="sheet">' + o.fig + '</div>' + o.sol() + '</details>'; }).join('') : '');
   $('more').onclick = () => start(); if (no.length) $('redo').onclick = () => start(no.map(x => x.q)); $('sum').scrollIntoView({block: 'nearest'});
 }
+const log = (t, got, of) => { S.hist.push({d: Date.now(), t, got, of}); S.hist = S.hist.slice(-100); save(); };
+function trend(t) {
+  const L = S.hist.filter(h => h.t === t).map(h => ({...h, p: Math.round(h.got / h.of * 100)})), avg = l => Math.round(l.reduce((a, h) => a + h.p, 0) / l.length), A = L.length > 3 ? [avg(L.slice(0, L.length >> 1)), avg(L.slice(L.length >> 1))] : null; if (!L.length) return '';
+  return '<ol class="trend">' + L.slice(-10).map(h => { const d = new Date(h.d); return '<li><em>' + h.p + '%</em><i style="height:' + Math.max(3, h.p * .7) + 'px" class="' + (h.p < 60 ? 'low' : '') + '"></i><small>' + d.getDate() + '/' + (d.getMonth() + 1) + '</small></li>'; }).join('') + '</ol>' + (A ? '<p>' + (A[1] > A[0] + 2 ? 'تتحسّن: متوسطك ارتفع من ' + A[0] + '% إلى ' + A[1] + '%.' : A[1] < A[0] - 2 ? 'متوسطك نزل من ' + A[0] + '% إلى ' + A[1] + '%. راجع أخطاءك قبل المحاولة التالية.' : 'متوسطك ثابت تقريبًا عند ' + A[1] + '%.') + '</p>' : '');
+}
 function stats() {
   const L = {...TYPES, ...FAMS, hal: 'مع هالوجينات', nohal: 'بدون هالوجينات'}, all = Object.keys(TYPES).reduce((a, k) => { const s = S.stats[k] || [0, 0]; return [a[0] + s[0], a[1] + s[1]]; }, [0, 0]);
   $('score').textContent = all[1] ? all[0] + ' صحيحة من ' + all[1] : 'لم تُجب بعد'; $('bars').innerHTML = Object.keys(L).filter(k => S.stats[k]).map(k => { const [a, b] = S.stats[k], p = Math.round(a / b * 100); return '<li><span>' + L[k] + '</span><i><b style="width:' + p + '%" class="' + (p < 60 ? 'low' : '') + '"></b></i><em>' + a + '/' + b + '</em></li>'; }).join('') || '<li class="mut">تظهر هنا نقاط قوتك وضعفك بعد أول سؤال.</li>'; $('clear').hidden = !all[1];
-  $('due').textContent = S.retry.length ? 'أسئلة أخطأت فيها وستعود إليك: ' + S.retry.length : '';
+  const R = S.retry.filter(r => allowed(r.q)).length, W = low([...Object.keys(TYPES), ...S.fams]).map(k => L[k]); $('review').hidden = !R; $('review').textContent = 'راجع أخطائي الآن (' + R + ')';
+  $('due').textContent = W.length ? 'نقاط ضعفك التي ستتكرر أكثر: ' + W.join('، ') + '.' : ''; $('trend').innerHTML = trend('s'); $('trendh').hidden = !$('trend').innerHTML; $('clear').hidden = !all[1] && !S.hist.length;
 }
 $('qf').onsubmit = e => { e.preventDefault(); if (done) next(); else verify(); };
 $('reveal').onclick = () => { count(false); $('fb').className = 'near'; $('fb').innerHTML = ''; finish(); };
-$('next').onclick = () => { if (!done && ses.queue) ses.n++; next(); };
+$('next').onclick = () => { if (!done) { if (ses.queue) ses.n++; const r = spec && S.retry.find(r => qkey(r.q) === qkey(spec)); if (r) { r.due = S.n + 3; save(); } } next(); };
+$('review').onclick = () => { start(S.retry.filter(r => allowed(r.q)).slice(0, 20).map(r => ({...r.q, again: true}))); $('train').scrollIntoView(); };
+// زر لا ينفّذ إلا بضغطة ثانية
+const twice = (b, sure, fn) => { const t = b.textContent; let on = 0; b.onclick = () => { if (on) { clearTimeout(on); on = 0; b.textContent = t; return fn(); } b.textContent = sure; on = setTimeout(() => { on = 0; b.textContent = t; }, 5000); }; };
+const press = (i, k) => { const a = i.selectionStart ?? i.value.length, z = i.selectionEnd ?? a; if (k === '⌫') i.setRangeText('', a === z ? a - (i.value.slice(0, a).match(/(CH\d?|Br|Cl|OH|.)$/i)?.[0].length || 0) : a, z, 'end'); else i.setRangeText(k, a, z, 'end'); i.dispatchEvent(new Event('input', {bubbles: true})); };
 $('hint').onclick = () => { if (!Q || done || hinted >= Q.hints.length) return; $('hints').insertAdjacentHTML('beforeend', '<li>' + Q.hints[hinted++] + '</li>'); $('hint').textContent = 'تلميح آخر'; if (hinted >= Q.hints.length) $('hint').hidden = true; };
 $('fields').addEventListener('mousedown', e => { if (e.target.closest('[data-key]')) e.preventDefault(); });
 $('fields').addEventListener('click', e => { const b = e.target.closest('[data-ch],[data-key]'); if (!b || done) return;
-  if (b.dataset.key) { const i = $('a0'), a = i.selectionStart ?? i.value.length, z = i.selectionEnd ?? a, k = b.dataset.key; if (k === '⌫') i.setRangeText('', a === z ? a - (i.value.slice(0, a).match(/(CH\d?|Br|Cl|OH|.)$/i)?.[0].length || 0) : a, z, 'end'); else i.setRangeText(k, a, z, 'end'); i.dispatchEvent(new Event('input', {bubbles: true})); return; }
+  if (b.dataset.key) return press($('a0'), b.dataset.key);
   choice = +b.dataset.ch; for (const x of $('fields').querySelectorAll('[data-ch]')) x.setAttribute('aria-checked', x === b); if (Q.skip) $('a0').closest('label').hidden = Q.skip(Q.choices[choice]); });
 $('fields').addEventListener('input', e => { const l = $('live'); if (!l) return; const t = e.target.value; if (!t.trim() || !isFormula(t)) { l.innerHTML = ''; return; } try { l.innerHTML = draw(toModel(parseCond(t)), {scale: .7}); } catch (x) { l.innerHTML = ''; } });
 addEventListener('keydown', e => { if (e.code !== 'KeyZ' || !(e.ctrlKey || e.metaKey || e.altKey) || e.target.matches('input')) return; const b = !$('make').hidden ? mk : !$('train').hidden && !done ? board : null; if (b) { e.preventDefault(); b.undo(); } });
 
 /* ---------- الإعدادات ---------- */
 function settings() {
-  for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', k === 'fams' ? S.fams.includes(v) : k === 'strict' ? S.strict : String(S[k]) === v); }
+  for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', k === 'fams' ? S.fams.includes(v) : k === 'off' ? !S.off.includes(v) : k === 'strict' ? S.strict : String(S[k]) === v); }
   $('typesel').replaceChildren(...Object.entries({mix: 'خليط من كل الأنواع', ...TYPES, mine: 'أسئلتي' + (S.mine.length ? ' (' + S.mine.length + ')' : '')}).map(([k, v]) => new Option(v, k, false, S.type === k)));
 }
 $('typesel').onchange = () => { S.type = $('typesel').value; save(); start(); };
 $('cfg').onclick = () => { const h = $('opts').hidden = !$('opts').hidden; $('cfg').setAttribute('aria-expanded', !h); $('cfg').textContent = h ? 'الإعدادات' : 'إغلاق الإعدادات'; };
-$('opts').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const [k, v] = b.dataset.set.split(':'); if (k === 'fams') { const s = S.fams.includes(v) ? S.fams.filter(x => x !== v) : [...S.fams, v]; if (!s.length) return; S.fams = s; } else if (k === 'strict') { S.strict = !S.strict; save(); settings(); return; } else S[k] = /^(level|len)$/.test(k) ? +v : v; save(); settings(); start(); };
-$('clear').onclick = () => { S.stats = {}; S.retry = []; S.n = 0; save(); stats(); };
+$('opts').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const [k, v] = b.dataset.set.split(':'); if (k === 'fams') { const s = S.fams.includes(v) ? S.fams.filter(x => x !== v) : [...S.fams, v]; if (!s.length) return; S.fams = s; } else if (k === 'off') { const s = S.off.includes(v) ? S.off.filter(x => x !== v) : [...S.off, v]; if (s.length === Object.keys(GROUPS).length) return; S.off = s; stats(); } else if (k === 'strict') { S.strict = !S.strict; save(); settings(); return; } else S[k] = /^(level|len)$/.test(k) ? +v : v; save(); settings(); start(); };
+twice($('clear'), 'سيُمسح كل تقدّمك. اضغط مرة أخرى للتأكيد', () => { S.stats = {}; S.retry = []; S.hist = []; S.n = 0; save(); stats(); examHome(); });
 
 /* ---------- اصنع مركبًا ---------- */
 let mk = null;
